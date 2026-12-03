@@ -7,6 +7,8 @@
    ================================================================ */
 
 const STORE = 'sat1600.v1';
+const APP_VERSION = '2';
+const REPORT_EMAIL = 'info+sat@icecubelabs.xyz';
 const SESSION_KEY = 'sat1600.session';
 
 const DOMAINS = {
@@ -374,7 +376,7 @@ function renderQuestion() {
       <span class="pill ${q.section}">${SECTION_NAME[q.section]}</span>
       <span>${q.domain} · ${q.skill}</span>
       <span class="diff" title="${DIFF_NAME[q.difficulty]}">${'●'.repeat(q.difficulty)}${'○'.repeat(3 - q.difficulty)}</span>
-      <span class="spacer"></span><span><b>${s.i + 1}</b> / ${n}</span>
+      <span class="spacer"></span><span class="qid" title="Question ID">${q.id}</span><span><b>${s.i + 1}</b> / ${n}</span>
     </div>
     <article class="${q.section === 'math' ? 'math-q' : 'rw-q'}">
       ${q.passage ? `<div class="passage card">${q.passage}</div>` : ''}
@@ -387,6 +389,7 @@ function renderQuestion() {
       ${s.timed && !reviewing ? `<button class="tool" data-act="flag" aria-pressed="${flagged}">${flagged ? '⚑ Marked for review' : '⚐ Mark for review'}</button>` : ''}
       ${q.section === 'math' ? '<a class="tool" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Desmos calculator ↗</a>' : ''}
       ${s.timed || reviewing ? `<button class="tool" data-act="toggle-nav">All questions</button>` : ''}
+      <a class="tool" href="${reportLink(q)}" title="Email us about a mistake in this question">Report a problem</a>
     </div>
     <div id="navwrap" ${s.showNav ? '' : 'hidden'} style="margin-top:14px">${navHTML()}</div>
     <div class="actionbar"><div class="actionbar-inner">${actionsHTML(q, a, showResult)}</div></div>`;
@@ -456,6 +459,32 @@ function primaryAction() {
   const btn = $('.actionbar .btn.primary:not(:disabled), .actionbar .btn.amber:not(:disabled)');
   if (btn) btn.click();
 }
+
+/* ---------------- reporting ---------------- */
+function reportLink(q) {
+  const a = (session && session.ans[q.id]) || {};
+  const letters = 'ABCD';
+  const yours = a.v === undefined || a.v === '' ? '(none)' : q.type === 'mc' ? letters[a.v] + ') ' + plain(q.choices[a.v]) : String(a.v);
+  const lines = [
+    'What is wrong with this question? (describe below)',
+    '',
+    '',
+    '',
+    '---- question info (please keep) ----',
+    `ID: ${q.id}`,
+    `Section: ${SECTION_NAME[q.section]} / ${q.domain} / ${q.skill}`,
+    `Difficulty: ${DIFF_NAME[q.difficulty]}`,
+  ];
+  if (q.passage) lines.push(`Passage: ${clip(plain(q.passage), 300)}`);
+  lines.push(`Question: ${clip(plain(q.prompt), 300)}`);
+  if (q.type === 'mc') q.choices.forEach((c, i) => lines.push(`${letters[i]}) ${clip(plain(c), 120)}`));
+  lines.push(`Listed answer: ${q.type === 'mc' ? letters[q.answer] : q.answer}`);
+  lines.push(`My answer: ${yours}`);
+  lines.push(`App version: ${APP_VERSION} · ${location.href.split('#')[0]}`);
+  const subject = `SAT question report: ${q.id}`;
+  return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
+}
+function clip(s, n) { s = s.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
 /* ---------------- results ---------------- */
 function renderResults() {

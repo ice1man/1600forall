@@ -1017,3 +1017,69 @@ TEMPLATES = {
     pythag: 5, circle_measure: 4, circle_eq: 5, similar: 4, trig_ratio: 4, cofunction: 4, volume: 5,
     angles: 5, radians: 4, special_right: 3, area_shapes: 3,
 }
+
+
+# ------------------------------------------------------- added templates
+
+def exp_equation(rng):
+    base = rng.choice([2, 3, 5])
+    k = rng.choice([2, 3]) if base != 5 else 2
+    big = base ** k
+    p = rng.randint(1, 4)
+    sol = rng.randint(-3, 6)
+    q = rng.randint(-5, 5)
+    r = (p * sol + q)
+    if r % k:
+        return exp_equation(rng)
+    m = r // k
+    prompt = (f"{base}<sup>{poly([p, q])}</sup> = {big}<sup>{num(m)}</sup><br><br>What value of {x} satisfies the given equation?")
+    expl = (f"Rewrite {big} as {base}<sup>{k}</sup>: {big}<sup>{num(m)}</sup> = {base}<sup>{num(k * m)}</sup>. "
+            f"Set the exponents equal: {poly([p, q])} = {num(k * m)}, so {x} = {num(sol)}.")
+    return M(ADV, "Nonlinear equations and systems", 2, prompt, expl, answer=ans(sol))
+
+
+def sector_area(rng):
+    r = rng.randint(2, 12)
+    deg = rng.choice([30, 40, 45, 60, 72, 90, 120, 135, 150, 240, 270])
+    area = F(deg * r * r, 360)
+    prompt = (f"A circle has a radius of {r}. What is the area of a sector of the circle with a central angle of {deg}°? "
+              f"(The area is {var('k')}π. Enter the value of {var('k')}.)")
+    expl = f"Sector area = ({deg}/360)π{var('r')}<sup>2</sup> = ({deg}/360)({r * r})π = {pi_frac(area)}, so {var('k')} = {num(area)}."
+    return M(GEO, "Circles", 2, prompt, expl, answer=ans(area))
+
+
+def percent_what(rng):
+    whole = rng.choice([40, 50, 80, 120, 150, 200, 250, 400, 500, 640, 800])
+    pct = rng.choice([5, 10, 12, 15, 20, 25, 30, 35, 40, 45, 60, 75, 80, 125, 150])
+    part = F(whole * pct, 100)
+    if part.denominator != 1:
+        return percent_what(rng)
+    ctx = rng.choice([
+        f"A school has {whole} students, and {part} of them play an instrument.",
+        f"Of the {whole} seeds a gardener planted, {part} sprouted.",
+        f"A store ordered {whole} notebooks and has sold {part} of them.",
+    ]) if pct <= 100 else f"Last year a library lent {whole} e-books in March. This March it lent {part}."
+    q = ("What percent of the total is this number?" if pct <= 100
+         else "This year's number is what percent of last year's number?")
+    prompt = f"{ctx} {q}"
+    expl = f"{part}/{whole} = {pct / 100:g} = {pct}%."
+    return M(PSD, "Percentages", 1, prompt, expl, answer=ans(pct))
+
+
+def linear_table(rng):
+    m = nz(rng, -5, 6)
+    b = rng.randint(-9, 12)
+    xs = sorted(rng.sample(range(-2, 7), 3))
+    rows = "".join(f"<tr><td>{num(v)}</td><td>{num(m * v + b)}</td></tr>" for v in xs)
+    table = f"<table class='data'><tr><th>{x}</th><th>{var('f')}({x})</th></tr>{rows}</table>"
+    prompt = f"{table}The table shows three values of {x} and their corresponding values of the linear function {var('f')}. Which equation defines {var('f')}?"
+    fx = f"{var('f')}({x}) = "
+    correct = fx + poly([m, b])
+    wrong = [fx + poly([b, m]) if b != 0 else fx + poly([m, b + 2]), fx + poly([-m, b]), fx + poly([m, b + m]), fx + poly([m + 1, b])]
+    ch, i = mc(rng, correct, wrong, fmt=str)
+    expl = (f"Slope = change in {var('f')}({x}) ÷ change in {x} = ({num(m * xs[1] + b)} {MINUS} {par(m * xs[0] + b)}) ÷ ({num(xs[1])} {MINUS} {par(xs[0])}) = {num(m)}. "
+            f"Using ({num(xs[0])}, {num(m * xs[0] + b)}): {var('b')} = {num(m * xs[0] + b)} {MINUS} {par(m)}({num(xs[0])}) = {num(b)}. So {correct}.")
+    return M(ALG, "Linear functions", 2, prompt, expl, choices=ch, answer=i)
+
+
+TEMPLATES.update({exp_equation: 5, sector_area: 5, percent_what: 5, linear_table: 5})

@@ -149,6 +149,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var
 .pill { border-radius: 99px; padding: 3px 10px; font-weight: 650; font-size: 12px; background: var(--line); color: var(--ink-2); }
 .pill.rw { background: color-mix(in srgb, var(--rw) 18%, transparent); color: var(--rw); }
 .pill.math { background: color-mix(in srgb, var(--math) 18%, transparent); color: var(--math); }
+.qid { font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .7; }
 .diff { letter-spacing: 2px; color: var(--amber); font-size: 12px; }
 .progress { height: 4px; background: var(--line); border-radius: 99px; overflow: hidden; margin-bottom: 14px; }
 .progress i { display: block; height: 100%; background: var(--amber); transition: width .25s; }
