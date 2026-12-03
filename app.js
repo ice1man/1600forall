@@ -7,7 +7,7 @@
    ================================================================ */
 
 const STORE = 'sat1600.v1';
-const APP_VERSION = '3';
+const APP_VERSION = '4';
 const REPORT_EMAIL = 'info+sat@icecubelabs.xyz';
 const SESSION_KEY = 'sat1600.session';
 
@@ -62,7 +62,7 @@ function isBookmarked(id) { return state.b.includes(id); }
 function toggleBookmark(id) {
   state.b = isBookmarked(id) ? state.b.filter(x => x !== id) : [...state.b, id];
   save();
-  toast(isBookmarked(id) ? 'Saved to bookmarks' : 'Removed from bookmarks');
+  toast(isBookmarked(id) ? 'Saved — find it under “Saved for later” on the home screen' : 'Removed from Saved for later');
 }
 
 /* ---------------- stats ---------------- */
@@ -137,13 +137,14 @@ function remaining() { return Math.max(0, session.limit - elapsed()); }
 function fmtTime(s) { const m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, '0')}`; }
 
 function finishSession() {
-  if (session.timed && !session.done) {
+  if (!session.done) {
     for (const id of session.ids) {
       const a = session.ans[id];
-      if (a && a.v !== undefined && a.v !== '') { a.ok = isCorrect(byId[id], a.v); a.checked = true; record(id, a.ok); }
+      if (hasAns(id) && !a.checked) { a.ok = isCorrect(byId[id], a.v); a.checked = true; record(id, a.ok); }
     }
   }
   session.done = true;
+  session.summary = false;
   session.finished = session.finished || Date.now();
   saveSession();
   go('results');
@@ -197,7 +198,7 @@ function render() {
   stopTimer();
   const view = location.hash.slice(1) || 'home';
   if (!Q.length) return;
-  if (view === 'practice' && session && !session.done) return renderQuestion();
+  if (view === 'practice' && session && !session.done) return session.summary ? renderSummary() : renderQuestion();
   if (view === 'review' && session && session.done) return renderQuestion();
   if (view === 'results' && session && session.done) return renderResults();
   if (view !== 'home') { history.replaceState(null, '', '#home'); }
@@ -240,7 +241,7 @@ function renderHome() {
       <button class="btn tag-rw" data-act="module" data-section="rw">Timed R&amp;W module<small>27 questions · 32 min</small></button>
       <button class="btn tag-math" data-act="module" data-section="math">Timed Math module<small>22 questions · 35 min</small></button>
       <button class="btn" data-act="missed" ${missed ? '' : 'disabled'}>Review mistakes<small>${missed} to retry</small></button>
-      <button class="btn" data-act="bookmarks" ${state.b.length ? '' : 'disabled'}>Bookmarks<small>${state.b.length} saved</small></button>
+      <button class="btn" data-act="bookmarks" ${state.b.length ? '' : 'disabled'}>Saved for later<small>${state.b.length} question${state.b.length === 1 ? '' : 's'}</small></button>
     </div>
 
     <h2>Build a set</h2>
@@ -276,7 +277,7 @@ function builderHTML() {
       ${[1, 2, 3].map(d => chip('b-diff', d, DIFF_NAME[d], b.diffs.includes(d))).join('')}
     </div></div>
     <div class="field"><span class="label">Questions</span><div class="chips">
-      ${[['all', 'Any'], ['new', 'Unseen'], ['missed', 'Missed'], ['bookmarked', 'Bookmarked']].map(([v, l]) => chip('b-source', v, l, b.source === v)).join('')}
+      ${[['all', 'Any'], ['new', 'Unseen'], ['missed', 'Missed'], ['bookmarked', 'Saved']].map(([v, l]) => chip('b-source', v, l, b.source === v)).join('')}
     </div></div>
     <div class="field"><span class="label">How many</span><div class="chips">
       ${[5, 10, 20, 40].map(n => chip('b-count', n, n, b.count === n)).join('')}
@@ -318,6 +319,7 @@ function installHTML() {
 
 /* ---------------- question view ---------------- */
 function renderQuestion() {
+  stopTimer();
   const q = currentQ();
   const s = session;
   const a = s.ans[q.id] || {};
@@ -399,10 +401,10 @@ function renderQuestion() {
     </article>
     ${feedback}
     <div class="qtools">
-      <button class="tool" data-act="bookmark" aria-pressed="${isBookmarked(q.id)}">${isBookmarked(q.id) ? '★ Bookmarked' : '☆ Bookmark'}</button>
-      ${s.timed && !reviewing ? `<button class="tool" data-act="flag" aria-pressed="${flagged}">${flagged ? '⚑ Marked for review' : '⚐ Mark for review'}</button>` : ''}
+      ${!reviewing ? `<button class="tool" data-act="flag" aria-pressed="${flagged}" title="Come back to this before you finish the set">${flagged ? '⚑ Marked for review' : '⚐ Mark for review'}</button>` : ''}
+      <button class="tool" data-act="bookmark" aria-pressed="${isBookmarked(q.id)}" title="Keep this question in your Saved list for another day">${isBookmarked(q.id) ? '★ Saved for later' : '☆ Save for later'}</button>
       ${q.section === 'math' ? '<a class="tool" href="https://www.desmos.com/calculator" target="_blank" rel="noopener">Desmos calculator ↗</a>' : ''}
-      ${s.timed || reviewing ? `<button class="tool" data-act="toggle-nav">All questions</button>` : ''}
+      <button class="tool" data-act="toggle-nav" aria-pressed="${!!s.showNav}">☷ All questions</button>
       <a class="tool" href="${reportLink(q)}" title="Email us about a mistake in this question">Report a problem</a>
     </div>
     <div id="navwrap" ${s.showNav ? '' : 'hidden'} style="margin-top:14px">${navHTML()}</div>
@@ -428,37 +430,41 @@ function wrapTables(html) { return html.replace(/<table/g, '<div class="table-wr
 function actionsHTML(q, a, showResult) {
   const s = session;
   const last = s.i === s.ids.length - 1;
+  const back = `<button class="btn narrow" data-act="prev" ${s.i ? '' : 'disabled'} aria-label="Previous question">←</button>`;
   if (s.done) {
-    return `<button class="btn narrow" data-act="prev" ${s.i ? '' : 'disabled'}>←</button>
+    return `${back}
       <button class="btn" data-act="to-results">Results</button>
-      <button class="btn primary narrow" data-act="next" ${last ? 'disabled' : ''}>→</button>`;
+      <button class="btn primary narrow" data-act="next" ${last ? 'disabled' : ''} aria-label="Next question">→</button>`;
   }
+  const finish = `<button class="btn amber" data-act="finish">${s.timed ? 'Finish module' : 'Finish set'}</button>`;
   if (s.timed) {
-    return `<button class="btn narrow" data-act="prev" ${s.i ? '' : 'disabled'}>← Back</button>
-      ${last ? '<button class="btn amber" data-act="finish">Finish module</button>' : '<button class="btn primary" data-act="next">Next →</button>'}`;
+    return `${back}${last ? finish : '<button class="btn primary" data-act="next">Next →</button>'}`;
   }
   const has = a.v !== undefined && a.v !== '';
+  const fwd = last
+    ? `<button class="btn narrow" data-act="finish" aria-label="Finish set">Finish</button>`
+    : `<button class="btn narrow" data-act="next" aria-label="Skip to next question">Skip →</button>`;
   if (!showResult) {
-    return `<button class="btn narrow" data-act="skip">Skip</button>
-      <button class="btn primary" data-act="check" ${has ? '' : 'disabled'}>Check answer</button>`;
+    return `${back}<button class="btn primary" data-act="check" ${has ? '' : 'disabled'}>Check answer</button>${fwd}`;
   }
-  return last
-    ? '<button class="btn amber" data-act="finish">See results</button>'
-    : '<button class="btn primary" data-act="next">Next question →</button>';
+  return `${back}${last ? finish : '<button class="btn primary" data-act="next">Next question →</button>'}`;
 }
+
+function hasAns(id) { const a = session.ans[id]; return !!a && a.v !== undefined && a.v !== ''; }
 
 function navHTML() {
   const s = session;
   return `<div class="card"><div class="nav-grid">${s.ids.map((id, i) => {
     const a = s.ans[id];
     let cls = '';
-    if (s.done) cls = a && a.v !== undefined && a.v !== '' ? (isCorrect(byId[id], a.v) ? 'good' : 'bad') : '';
-    else if (a && a.v !== undefined && a.v !== '') cls = 'answered';
+    const shown = s.done || (!s.timed && a && a.checked);
+    if (shown) cls = hasAns(id) ? (isCorrect(byId[id], a.v) ? 'good' : 'bad') : '';
+    else if (hasAns(id)) cls = 'answered';
     if (i === s.i) cls += ' current';
     if (s.flags.includes(id)) cls += ' flagged';
     return `<button class="${cls}" data-act="jump" data-i="${i}" aria-label="Question ${i + 1}">${i + 1}</button>`;
   }).join('')}</div>
-  ${s.timed && !s.done ? `<p class="small muted" style="margin:12px 0 0">${Object.values(s.ans).filter(a => a.v !== undefined && a.v !== '').length} of ${s.ids.length} answered. Dots mark questions you flagged.</p>` : ''}</div>`;
+  ${!s.done ? `<p class="small muted" style="margin:12px 0 0">${s.ids.filter(hasAns).length} of ${s.ids.length} answered. An orange dot means marked for review. Tap a number to jump to it.</p>` : ''}</div>`;
 }
 function updateNav() { const w = $('#navwrap'); if (w && !w.hidden) w.innerHTML = navHTML(); }
 
@@ -499,6 +505,39 @@ function reportLink(q) {
   return `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join('\n'))}`;
 }
 function clip(s, n) { s = s.replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+/* ---------------- before-you-finish summary ---------------- */
+function renderSummary() {
+  stopTimer();
+  const s = session;
+  if (s.timed) {
+    setTop(`<span class="timer" id="timer">${fmtTime(remaining())}</span><button class="icon-btn" data-act="exit">Exit</button>`);
+    timerHandle = setInterval(tick, 1000);
+  } else setTop('<button class="icon-btn" data-act="exit">Exit</button>');
+  document.title = 'Before you finish · 1600 for All';
+  const unanswered = s.ids.map((id, i) => [id, i]).filter(([id]) => !hasAns(id));
+  const flagged = s.ids.map((id, i) => [id, i]).filter(([id]) => s.flags.includes(id));
+  const unchecked = s.timed ? [] : s.ids.map((id, i) => [id, i]).filter(([id]) => hasAns(id) && !s.ans[id].checked);
+  const list = (items, label, note) => items.length ? `
+    <div class="field"><span class="label">${label} <span class="muted small">(${items.length})</span></span>
+    ${note ? `<span class="small muted">${note}</span>` : ''}
+    <div class="chips">${items.map(([id, i]) => `<button class="chip" data-act="jump" data-i="${i}">Question ${i + 1}</button>`).join('')}</div></div>` : '';
+  app.innerHTML = `
+    <div class="card">
+      <h1 style="font-size:26px;margin-bottom:6px">Before you finish</h1>
+      <p class="muted" style="margin:0 0 18px">${s.ids.filter(hasAns).length} of ${s.ids.length} answered. Tap a question to go back to it.</p>
+      ${list(flagged, '⚑ Marked for review', '')}
+      ${list(unanswered, 'Not answered yet', s.timed ? 'Unanswered questions count as wrong, and there’s no penalty for guessing.' : 'These will show as skipped.')}
+      ${list(unchecked, 'Answered but not checked', 'These will be graded when you finish.')}
+    </div>
+    <h2>All questions</h2>
+    ${navHTML()}
+    <div class="actionbar"><div class="actionbar-inner">
+      <button class="btn" data-act="keep-working">Keep working</button>
+      <button class="btn amber" data-act="finish">${s.timed ? 'Submit module' : 'Finish & see results'}</button>
+    </div></div>`;
+  window.scrollTo(0, 0);
+}
 
 /* ---------------- results ---------------- */
 function renderResults() {
@@ -573,7 +612,7 @@ function handle(act, el) {
       return startSession({ title: `Timed ${SECTION_NAME[sec]} module`, ids: buildModule(sec), timed: true, limit: MODULE_TIME[sec] });
     }
     case 'missed': return startSession({ title: 'Review mistakes', ids: shuffle(missedIds()).slice(0, 20) });
-    case 'bookmarks': return startSession({ title: 'Bookmarks', ids: shuffle([...state.b].filter(id => byId[id])).slice(0, 40) });
+    case 'bookmarks': return startSession({ title: 'Saved for later', ids: shuffle([...state.b].filter(id => byId[id])).slice(0, 40) });
     case 'domain': return startSession({ title: el.dataset.domain, ids: shuffle(pick({ section: el.dataset.section, domains: [el.dataset.domain] }, 10)) });
     case 'resume': return go('practice');
     case 'reset':
@@ -620,24 +659,21 @@ function handle(act, el) {
       $('#feedback')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
       return;
     }
-    case 'skip': {
-      const q = currentQ();
-      s.ans[q.id] = { checked: true, ok: false, skipped: true };
-      if (s.i === s.ids.length - 1) return finishSession();
-      s.i++; saveSession(); return renderQuestion();
-    }
-    case 'next': if (s.i < s.ids.length - 1) { s.i++; saveSession(); renderQuestion(); } return;
+    case 'next': if (s.i < s.ids.length - 1) { s.i++; s.summary = false; saveSession(); renderQuestion(); } return;
     case 'prev': if (s.i > 0) { s.i--; saveSession(); renderQuestion(); } return;
-    case 'jump': s.i = +el.dataset.i; saveSession(); return renderQuestion();
+    case 'jump': s.i = +el.dataset.i; s.summary = false; saveSession(); return go(s.done ? 'review' : 'practice');
     case 'toggle-nav': s.showNav = !s.showNav; saveSession(); return renderQuestion();
     case 'flag': { const id = currentQ().id; s.flags = s.flags.includes(id) ? s.flags.filter(x => x !== id) : [...s.flags, id]; saveSession(); return renderQuestion(); }
     case 'bookmark': toggleBookmark(currentQ().id); return renderQuestion();
     case 'finish': {
-      if (s.timed && !s.done) {
-        const left = s.ids.filter(id => !(s.ans[id] && s.ans[id].v !== undefined && s.ans[id].v !== '')).length;
-        if (left && !confirm(`You have ${left} unanswered question${left > 1 ? 's' : ''}. Finish the module anyway?`)) return;
-      }
+      const open = s.ids.filter(id => !hasAns(id) || s.flags.includes(id) || (!s.timed && !s.ans[id].checked));
+      if (open.length && !s.summary) { s.summary = true; saveSession(); return renderSummary(); }
       return finishSession();
+    }
+    case 'keep-working': {
+      const next = s.ids.findIndex(id => !hasAns(id) || s.flags.includes(id));
+      if (next >= 0) s.i = next;
+      s.summary = false; saveSession(); return renderQuestion();
     }
     case 'exit':
       if (s && s.timed && !s.done) {
@@ -669,7 +705,7 @@ document.addEventListener('keydown', e => {
     if (btn) btn.click();
   } else if (k === 'enter') { e.preventDefault(); primaryAction(); }
   else if (k === 'arrowright') handle('next');
-  else if (k === 'arrowleft' && (session.timed || session.done)) handle('prev');
+  else if (k === 'arrowleft') handle('prev');
 });
 
 window.addEventListener('hashchange', render);

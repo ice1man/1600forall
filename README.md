@@ -5,7 +5,8 @@ A free, installable (PWA) SAT practice site for GitHub Pages. It has 1,076 origi
 - **Reading & Writing (480):** Craft & Structure, Information & Ideas (including data tables), Standard English Conventions, Expression of Ideas
 - **Math (596):** Algebra, Advanced Math, Problem-Solving & Data Analysis, Geometry & Trig. More than half (345) are type-in (student-produced response) questions, which is more than the real test (about 25%). Typing the answer is better practice than picking one.
 - **Practice modes:** quick sets, a custom set builder (by domain, difficulty, unseen, missed or bookmarked), timed modules (R&W 27 questions in 32 min, Math 22 questions in 35 min), and review of past mistakes
-- Cross out answer choices, bookmark questions, flag questions in timed modules, and see results by domain
+- Move freely between questions in any set: back and skip buttons, plus an "All questions" grid. **Mark for review** flags a question, and a **Before you finish** screen lists marked, unanswered and unchecked questions
+- **Save for later** keeps questions for future sessions, under "Saved for later" on the home screen. Students can also cross out answer choices and see results by domain
 - **Report a problem** on any question. It opens an email to info+sat@icecubelabs.xyz with the question ID, text, answers and the student's answer already filled in. To find a reported question, run `grep -o '"id":"ID"' data/questions.json`, or search the `tools/` files for its text.
 - Works offline and installs to a phone home screen. Progress stays in the browser's localStorage only.
 
