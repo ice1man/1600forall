@@ -7,7 +7,7 @@
    ================================================================ */
 
 const STORE = 'sat1600.v1';
-const APP_VERSION = '2';
+const APP_VERSION = '3';
 const REPORT_EMAIL = 'info+sat@icecubelabs.xyz';
 const SESSION_KEY = 'sat1600.session';
 
@@ -361,11 +361,25 @@ function renderQuestion() {
   if (showResult) {
     const answered = a.v !== undefined && a.v !== '';
     const ok = answered && isCorrect(q, a.v);
-    const head = !answered ? 'Not answered' : ok ? 'Correct!' : 'Not quite';
-    feedback = `<div class="feedback ${ok ? 'good' : 'bad'}">
+    const correctLabel = q.type === 'mc' ? 'ABCD'[q.answer] : null;
+    const cmp = (cls, label, html) => `<div class="cmp ${cls}"><span class="lbl">${label}</span><span class="val">${html}</span></div>`;
+    const mcText = i => `<b>${'ABCD'[i]}</b>&nbsp; ${q.choices[i]}`;
+    let compare = '';
+    if (!ok) {
+      const yours = !answered ? '<i>No answer</i>'
+        : q.type === 'mc' ? mcText(a.v) : `<b>${esc(String(a.v))}</b>`;
+      const right = q.type === 'mc' ? mcText(q.answer) : `<b>${answerText(q)}</b>`;
+      compare = `<div class="compare">${cmp('bad', 'Your answer', yours)}${cmp('good', 'Correct answer', right)}</div>`;
+    }
+    const head = ok ? 'Correct!' : !answered ? 'Not answered' : 'Not quite';
+    const why = ok ? 'Why it’s right' : correctLabel ? `Why ${correctLabel} is correct` : 'How to solve it';
+    feedback = `<div class="feedback ${ok ? 'good' : 'bad'}" id="feedback">
       <h3>${head}</h3>
-      ${!ok ? `<p style="margin:0 0 8px"><b>Correct answer: ${answerText(q)}</b></p>` : ''}
-      <div class="expl">${q.explanation}</div></div>`;
+      ${compare}
+      <div class="why">${why}</div>
+      <div class="expl">${q.explanation}</div>
+      ${!ok && !s.done ? '<p class="small muted" style="margin:12px 0 0">Added to <b>Review mistakes</b> so you can try it again later.</p>' : ''}
+    </div>`;
   }
 
   const flagged = s.flags.includes(q.id);
@@ -602,7 +616,9 @@ function handle(act, el) {
       if (q.type === 'spr' && parseNum(a.v) === null) { toast('Enter a number, fraction, or decimal.'); return; }
       a.checked = true; a.ok = isCorrect(q, a.v);
       record(q.id, a.ok);
-      saveSession(); return renderQuestion();
+      saveSession(); renderQuestion();
+      $('#feedback')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      return;
     }
     case 'skip': {
       const q = currentQ();
