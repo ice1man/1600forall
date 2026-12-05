@@ -53,6 +53,25 @@ def poly(cs, v="x"):
     return s
 
 
+def coef(c, body):
+    """Coefficient times a term, SAT style: 1x → x, −1x → −x, 3/5 → (3/5)x."""
+    c = F(c)
+    sign = MINUS if c < 0 else ""
+    a = abs(c)
+    if a == 1:
+        return sign + body
+    if a.denominator != 1:
+        return f"{sign}({num(a)}){body}"
+    return sign + num(a) + body
+
+
+def plus(c, body=""):
+    """' + 3x' or ' − 3x' for appending a term (body may be empty for a constant)."""
+    if c == 0:
+        return ""
+    return f" {'+' if c > 0 else MINUS} {coef(abs(c), body) if body else num(abs(c))}"
+
+
 def signed(c):
     """' + 5' or ' − 5' for appending a constant."""
     if c == 0:

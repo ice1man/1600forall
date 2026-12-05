@@ -73,7 +73,7 @@ ITEMS = [
         "Lindholm's view is to master steady time, then learn expressive variation.", 2),
     cid("After two dams were removed from the Elwha River in Washington State between 2011 and 2014, salmon that had been blocked for a century began returning upstream. Sediment trapped behind the dams flowed to the river's mouth, rebuilding beaches and creating new habitat for shellfish.",
         MAIN,
-        ["Removing a dam allowed both fish populations and coastal habitats to recover.", "The Elwha River dams were built in 2014.", "Salmon cannot swim upstream.", "Dams are necessary to create beaches."], 0,
+        ["Removing two dams allowed both fish populations and coastal habitats to recover.", "The Elwha River dams were built in 2014.", "Salmon cannot swim upstream.", "Dams are necessary to create beaches."], 0,
         "The text describes two recoveries after dam removal: salmon and beaches/habitat.", 1),
     cid("The following text is from a 1911 novel.<br><br>Aunt Hester did not approve of novels, of dancing, or of girls who laughed too loudly. Yet every evening after supper, she sat by the window with a battered book of fairy tales and read it with an expression Ellen had never seen on her face at any other time.",
         MAIN,

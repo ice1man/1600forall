@@ -5,6 +5,7 @@ Run:  python3 tools/build.py
 import hashlib
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -32,7 +33,28 @@ PREFIX = {
 }
 
 
+LINT = [
+    (re.compile(r"\+ ?−"), "adding a negative (+ −)"),
+    (re.compile(r"− ?−\d"), "subtracting a negative without parentheses"),
+    (re.compile(r"(?<![\d.,/])[−]?1<i>"), "coefficient of 1"),
+    (re.compile(r"(?<![\w.<°])-\d"), "ASCII minus in displayed text"),
+    (re.compile(r"\b(nan|NaN|undefined)\b"), "leftover nan/undefined"),
+    (re.compile(r"\{|\}"), "unfilled template braces"),
+]
+
+
+def lint(q):
+    texts = [q.get("passage") or "", q["prompt"], q["explanation"]] + (q.get("choices") or [])
+    for t in texts:
+        for pat, why in LINT:
+            m = pat.search(t)
+            if m:
+                raise AssertionError(f"{why}: …{t[max(0, m.start() - 40):m.end() + 30]}…")
+
+
 def validate(q):
+    assert q["explanation"].strip(), q
+    lint(q)
     assert q["section"] in ("math", "rw")
     assert q["difficulty"] in (1, 2, 3)
     if q["type"] == "mc":

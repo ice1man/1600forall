@@ -7,7 +7,7 @@
    ================================================================ */
 
 const STORE = 'sat1600.v1';
-const APP_VERSION = '4';
+const APP_VERSION = '5';
 const REPORT_EMAIL = 'info+sat@icecubelabs.xyz';
 const SESSION_KEY = 'sat1600.session';
 

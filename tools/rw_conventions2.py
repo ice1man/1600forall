@@ -200,9 +200,9 @@ ITEMS = [
     conv(FSS, "The ______ nest, built from twigs and mud, sat high in the old oak tree.",
          ["robin's", "robins", "robins'", "robin"], 0,
          "The nest belongs to one robin, so \"robin's\" is correct.", 1),
-    conv(FSS, "The children's museum displays ______ artwork alongside works by professional painters.",
+    conv(FSS, "Each spring, the children's museum displays local ______ artwork, created by dozens of fourth and fifth graders, alongside works by professional painters.",
          ["students'", "student's", "students", "students's"], 0,
-         "The artwork belongs to many students (plural possessive).", 2),
+         "The artwork was created by dozens of students, so the plural possessive \"students'\" is correct. \"Student's\" would mean one student.", 2),
 
     conv(FSS, "Exhausted after the long climb, ______",
          ["the hikers rested beside the stream.", "the stream was where the hikers rested.", "a rest beside the stream was taken by the hikers.", "resting beside the stream was what the hikers did."], 0,

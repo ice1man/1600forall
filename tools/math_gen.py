@@ -6,7 +6,7 @@ TEMPLATES maps template function -> number of questions to produce.
 import math
 from fractions import Fraction as F
 
-from qlib import MINUS, Q, ans, mc, num, poly, signed, var
+from qlib import MINUS, Q, ans, coef, mc, num, plus, poly, signed, var
 
 ALG = "Algebra"
 ADV = "Advanced Math"
@@ -25,6 +25,17 @@ def nz(rng, lo, hi):
         v = rng.randint(lo, hi)
         if v != 0:
             return v
+
+
+def dec(v):
+    """Show a fraction as a decimal when it terminates (49/2 → 24.5)."""
+    v = F(v)
+    d = v.denominator
+    while d % 2 == 0:
+        d //= 2
+    while d % 5 == 0:
+        d //= 5
+    return num(float(v)) if d == 1 else num(v)
 
 
 def par(v):
@@ -49,7 +60,7 @@ def linear_solve(rng):
     d = (a - c) * sol + b
     prompt = f"{poly([a, b])} = {poly([c, d])}<br><br>What value of {x} is the solution to the given equation?"
     expl = (f"Subtract {poly([c, 0])} from both sides: {poly([a - c, b])} = {num(d)}. "
-            f"Then {num(a - c)}{x} = {num(d - b)}, so {x} = {num(sol)}.")
+            f"Then {coef(a - c, x)} = {num(d - b)}, so {x} = {num(sol)}.")
     ch, i = mc(rng, sol, [-sol, F(d - b, a + c), sol + 2, F(d + b, a - c)])
     return M(ALG, "Linear equations in one variable", 1, prompt, expl, choices=ch, answer=i)
 
@@ -66,7 +77,7 @@ def linear_distribute(rng):
     prompt = (f"{num(a)}({x} {MINUS} {b}) = {poly([c, d])}<br><br>"
               f"If {x} satisfies the equation above, what is the value of {poly([k, m])}?")
     expl = (f"Distribute: {poly([a, -a * b])} = {poly([c, d])}. Collect terms: "
-            f"{num(a - c)}{x} = {num(d + a * b)}, so {x} = {num(sol)}. "
+            f"{coef(a - c, x)} = {num(d + a * b)}, so {x} = {num(sol)}. "
             f"Then {poly([k, m])} = {num(k)}({num(sol)}){signed(m)} = {num(target)}.")
     return M(ALG, "Linear equations in one variable", 2, prompt, expl, answer=ans(target))
 
@@ -94,7 +105,7 @@ def y_intercept(rng):
     prompt = (f"A line in the {x}{y}-plane has a slope of {num(m)} and passes through the point ({num(p)}, {num(q)}). "
               f"What is the {y}-coordinate of the line's {y}-intercept?")
     expl = (f"Use {y} = {var('m')}{x} + {var('b')}: {num(q)} = ({num(m)})({num(p)}) + {var('b')}, so "
-            f"{var('b')} = {num(q)} {MINUS} ({num(m * p)}) = {num(b)}.")
+            f"{var('b')} = {num(q)} {MINUS} {par(m * p)} = {num(b)}.")
     return M(ALG, "Linear equations in two variables", 2, prompt, expl, answer=ans(b))
 
 
@@ -109,7 +120,7 @@ def perpendicular(rng):
     target = -1 / m if kind == "perpendicular" else m
     prompt = (f"Line {var('k')} is defined by {poly([A, 0])}{' + ' if B > 0 else f' {MINUS} '}{'' if abs(B) == 1 else abs(B)}{y} = {num(C)}. "
               f"Line {var('j')} is {kind} to line {var('k')} in the {x}{y}-plane. What is the slope of line {var('j')}?")
-    expl = (f"Solve for {y}: {y} = {num(m)}{x}{signed(F(C, B))}, so line {var('k')} has slope {num(m)}. "
+    expl = (f"Solve for {y}: {y} = {coef(m, x)}{signed(F(C, B))}, so line {var('k')} has slope {num(m)}. "
             + ("Perpendicular slopes are negative reciprocals, so the slope of line "
                f"{var('j')} is {num(target)}." if kind == "perpendicular"
                else f"Parallel lines have equal slopes, so the slope of line {var('j')} is {num(target)}."))
@@ -194,7 +205,7 @@ MODELS = [
      "a fixed fee the plumber charges regardless of the number of hours worked",
      ["the total charge for {h} hours of work", "the number of hours the repair takes"]),
     ("The height of a burning candle can be modeled by {Y} = {b} {MINUS} {m}{h}, where {Y} is the height, in centimeters, of the candle {h} hours after it was lit.",
-     "H", "t", (18, 32), (1, 3),
+     "H", "t", (18, 32), (2, 4),
      "the number of centimeters by which the candle's height decreases each hour",
      "the height, in centimeters, of the candle when it was lit",
      ["the number of hours it takes the candle to burn completely", "the height of the candle after one hour"]),
@@ -209,7 +220,7 @@ MODELS = [
      "the volume of water, in liters, in the tank when draining began",
      ["the number of minutes needed to empty the tank", "the volume of water that remains after one hour"]),
     ("A botanist models the height of a young tree as {Y} = {b} + {m}{h}, where {Y} is the height, in feet, of the tree {h} years after it was planted.",
-     "T", "y", (3, 8), (1, 3),
+     "T", "y", (3, 8), (2, 3),
      "the number of feet the tree grows each year",
      "the height, in feet, of the tree when it was planted",
      ["the number of years since the tree was planted", "the maximum height the tree will reach"]),
@@ -224,6 +235,8 @@ MODELS = [
 def interpret_linear(rng):
     tmpl, Y, h, br, mr, slope_m, int_m, others = rng.choice(MODELS)
     b, m = rng.randint(*br), rng.randint(*mr)
+    if b == m:
+        return interpret_linear(rng)
     text = tmpl.format(Y=var(Y), h=var(h), b=b, m=m, MINUS=MINUS)
     which = rng.choice(["slope", "intercept"])
     val = m if which == "slope" else b
@@ -244,8 +257,8 @@ def linear_from_values(rng):
     f = lambda t: m * t + b
     prompt = (f"For the linear function {var('f')}, {var('f')}({num(p)}) = {num(f(p))} and {var('f')}({num(q)}) = {num(f(q))}. "
               f"What is the value of {var('f')}({k})?")
-    expl = (f"Slope = ({num(f(q))} {MINUS} ({num(f(p))})) / ({num(q)} {MINUS} ({num(p)})) = {num(m)}. "
-            f"Then {var('f')}({x}) = {poly([m, b])}, so {var('f')}({k}) = {num(m)}({k}){signed(b)} = {num(f(k))}.")
+    expl = (f"Slope = ({num(f(q))} {MINUS} {par(f(p))}) / ({num(q)} {MINUS} {par(p)}) = {num(m)}. "
+            f"Then {var('f')}({x}) = {poly([m, b])}, so {var('f')}({k}) = {coef(m, f'({k})')}{signed(b)} = {num(f(k))}.")
     return M(ALG, "Linear functions", 2, prompt, expl, answer=ans(f(k)))
 
 
@@ -316,6 +329,8 @@ def quad_positive_root(rng):
 def quad_sum_product(rng):
     a = rng.randint(2, 6)
     b, c = nz(rng, -20, 20), nz(rng, -20, 20)
+    if b * b - 4 * a * c <= 0:
+        return quad_sum_product(rng)
     which = rng.choice(["sum", "product"])
     val = F(-b, a) if which == "sum" else F(c, a)
     prompt = f"{poly([a, b, c])} = 0<br><br>What is the {which} of the solutions to the given equation?"
@@ -369,7 +384,7 @@ def rational_exponent(rng):
 
     prompt = f"Which expression is equivalent to {x}<sup>{p}/{q}</sup>, where {x} &gt; 0?"
     correct = root(q, p)
-    wrong = [root(p, q), f"{x}<sup>{p}</sup>/{q}", f"{p}·<sup>{q}</sup>√{x}"]
+    wrong = [root(p, q), f"({x}<sup>{p}</sup>)/{q}", f"{p}·<sup>{q}</sup>√{x}"]
     ch, i = mc(rng, correct, wrong, fmt=str)
     expl = f"{x}<sup>{var('m')}/{var('n')}</sup> = <sup>{var('n')}</sup>√({x}<sup>{var('m')}</sup>): the denominator is the index of the root and the numerator is the power. So {x}<sup>{p}/{q}</sup> = {correct}."
     return M(ADV, "Equivalent expressions", 2, prompt, expl, choices=ch, answer=i)
@@ -436,13 +451,13 @@ def composition(rng):
     if order:
         prompt = (f"{var('f')}({x}) = {poly([a, b])}<br>{var('g')}({x}) = {poly([1, 0, -c])}<br><br>"
                   f"What is the value of {var('f')}({var('g')}({num(k)}))?")
-        expl = f"{var('g')}({num(k)}) = ({num(k)})<sup>2</sup> {MINUS} {c} = {num(g)}. Then {var('f')}({num(g)}) = {num(a)}({num(g)}){signed(b)} = {num(val)}."
+        expl = f"{var('g')}({num(k)}) = ({num(k)})<sup>2</sup> {MINUS} {c} = {num(g)}. Then {var('f')}({num(g)}) = {coef(a, f'({num(g)})')}{signed(b)} = {num(val)}."
     else:
         inner = a * k + b
         val = inner * inner - c
         prompt = (f"{var('f')}({x}) = {poly([a, b])}<br>{var('g')}({x}) = {poly([1, 0, -c])}<br><br>"
                   f"What is the value of {var('g')}({var('f')}({num(k)}))?")
-        expl = f"{var('f')}({num(k)}) = {num(a)}({num(k)}){signed(b)} = {num(inner)}. Then {var('g')}({num(inner)}) = ({num(inner)})<sup>2</sup> {MINUS} {c} = {num(val)}."
+        expl = f"{var('f')}({num(k)}) = {coef(a, f'({num(k)})')}{signed(b)} = {num(inner)}. Then {var('g')}({num(inner)}) = ({num(inner)})<sup>2</sup> {MINUS} {c} = {num(val)}."
     return M(ADV, "Nonlinear functions", 2, prompt, expl, answer=ans(val))
 
 
@@ -477,12 +492,12 @@ def remainder(rng):
     p = lambda t: t ** 3 + a * t * t + b * t + c
     if rng.random() < 0.5:
         prompt = (f"{var('p')}({x}) = {poly([1, a, b, c])}<br><br>What is the remainder when {var('p')}({x}) is divided by {x}{signed(-k)}?")
-        expl = f"By the remainder theorem, the remainder is {var('p')}({num(k)}) = ({num(k)})<sup>3</sup> + {num(a)}({num(k)})<sup>2</sup> + {num(b)}({num(k)}){signed(c)} = {num(p(k))}."
+        expl = f"By the remainder theorem, the remainder is {var('p')}({num(k)}) = ({num(k)})<sup>3</sup>{plus(a, f'({num(k)})<sup>2</sup>')}{plus(b, f'({num(k)})')}{signed(c)} = {num(p(k))}."
         return M(ADV, "Nonlinear functions", 3, prompt, expl, answer=ans(p(k)))
     r = nz(rng, -6, 6)
     prompt = (f"For a polynomial function {var('p')}, the value of {var('p')}({num(r)}) is 0. Which of the following must be a factor of {var('p')}({x})?")
     correct = f"{x}{signed(-r)}"
-    wrong = [f"{x}{signed(r)}", f"{x}{signed(-r + 1)}" if r != 1 else f"{x} + 2", f"{num(r)}{x}"]
+    wrong = [f"{x}{signed(r)}", f"{x}{signed(-r + 1)}", f"{x}{signed(-r - 1)}"]
     ch, i = mc(rng, correct, wrong, fmt=str)
     expl = f"If {var('p')}({var('a')}) = 0, then ({x} {MINUS} {var('a')}) is a factor. With {var('a')} = {num(r)}, the factor is {correct}."
     return M(ADV, "Nonlinear functions", 2, prompt, expl, choices=ch, answer=i)
@@ -501,7 +516,7 @@ def radical_eq(rng):
     lhs = f"√({inner})" + (f" {MINUS} {d}" if d else "")
     prompt = f"{lhs} = {num(b - d)}<br><br>What is the solution to the given equation?"
     expl = (f"{'Add ' + str(d) + ' to both sides: ' if d else ''}√({inner}) = {b}. Square both sides: {inner} = {b * b}, "
-            f"so {x} = {sol}. Checking, √({b * b}) = {b}, so the solution is valid.")
+            f"so {x} = {num(sol)}. Checking, √({b * b}) = {b}, so the solution is valid.")
     return M(ADV, "Nonlinear equations and systems", 2, prompt, expl, answer=ans(sol))
 
 
@@ -551,7 +566,7 @@ def expand_coef(rng):
     q = a * d + b * c
     prompt = (f"({poly([a, b])})({poly([c, d])}) = {var('p')}{x}<sup>2</sup> + {var('q')}{x} + {var('r')}<br><br>"
               f"In the given equation, {var('p')}, {var('q')}, and {var('r')} are constants. What is the value of {var('q')}?")
-    expl = f"The {x}-terms come from the outer and inner products: ({num(a)})({num(d)}) + ({num(b)})({num(c)}) = {num(a * d)} + {num(b * c)} = {num(q)}."
+    expl = f"The {x}-terms come from the outer and inner products: ({num(a)})({num(d)}) + ({num(b)})({num(c)}) = {num(a * d)}{signed(b * c)} = {num(q)}."
     return M(ADV, "Equivalent expressions", 1, prompt, expl, answer=ans(q))
 
 
@@ -622,9 +637,9 @@ def successive_percent(rng):
     res = F(100 + p, 100) * F(100 - q, 100) * 100
     prompt = (f"The price of a bicycle was increased by {p}%. Later, the new price was decreased by {q}%. "
               f"The final price is what percent of the original price?")
-    expl = f"Multiply the factors: {1 + p / 100:g} × {1 - q / 100:g} = {float(res) / 100:g}, so the final price is {num(res)}% of the original."
+    expl = f"Multiply the factors: {1 + p / 100:g} × {1 - q / 100:g} = {float(res) / 100:g}, so the final price is {dec(res)}% of the original."
     ch, i = mc(rng, res, [100 + p - q, 100 - p + q if p != q else 100 + p, F(100 + q, 100) * F(100 - p, 100) * 100 + (5 if p == q else 0)],
-               fmt=lambda v: num(v) + "%")
+               fmt=lambda v: dec(v) + "%")
     return M(PSD, "Percentages", 2, prompt, expl, choices=ch, answer=i)
 
 
@@ -688,9 +703,9 @@ def median_q(rng):
     med = F(s[n // 2]) if n % 2 else F(s[n // 2 - 1] + s[n // 2], 2)
     prompt = f"The numbers of books read by {n} members of a book club last year were: {', '.join(map(str, data))}. What is the median of the data?"
     expl = (f"Sort the data: {', '.join(map(str, s))}. "
-            + (f"With {n} values, the median is the middle (#{n // 2 + 1}) value, {num(med)}." if n % 2
-               else f"With {n} values, the median is the mean of the two middle values: ({s[n // 2 - 1]} + {s[n // 2]})/2 = {num(med)}."))
-    return M(PSD, "One-variable data: distributions and measures of center and spread", 1, prompt, expl, answer=ans(med))
+            + (f"With {n} values, the median is the middle (#{n // 2 + 1}) value, {dec(med)}." if n % 2
+               else f"With {n} values, the median is the mean of the two middle values: ({s[n // 2 - 1]} + {s[n // 2]})/2 = {dec(med)}."))
+    return M(PSD, "One-variable data: distributions and measures of center and spread", 1, prompt, expl, answer=dec(med))
 
 
 def mean_vs_median(rng):
@@ -702,7 +717,7 @@ def mean_vs_median(rng):
     s = sorted(data)
     mean = F(sum(data), n)
     med = F(s[n // 2]) if n % 2 else F(s[n // 2 - 1] + s[n // 2], 2)
-    if mean == med:
+    if mean == med or (mean > med) != out:
         return mean_vs_median(rng)
     rng.shuffle(data)
     correct = "The mean is greater than the median." if mean > med else "The mean is less than the median."
@@ -710,7 +725,7 @@ def mean_vs_median(rng):
             "The mean is equal to the median.", "The relationship cannot be determined from the data."]
     ch, i = mc(rng, correct, [o for o in opts if o != correct], fmt=str)
     prompt = f"A data set consists of the values {', '.join(map(str, data))}. Which statement about the mean and median of the data set is true?"
-    expl = (f"Mean = {sum(data)}/{n} = {float(mean):.2f}. Sorted: {', '.join(map(str, s))}; median = {num(med)}. "
+    expl = (f"Mean = {sum(data)}/{n} = {float(mean):.2f}. Sorted: {', '.join(map(str, s))}; median = {dec(med)}. "
             f"The {'large' if out else 'small'} value {extra} pulls the mean {'up' if out else 'down'}, so {correct[0].lower() + correct[1:]}")
     return M(PSD, "One-variable data: distributions and measures of center and spread", 2, prompt, expl, choices=ch, answer=i)
 
@@ -742,6 +757,8 @@ def rate_time(rng):
     d = v * t
     d2 = rng.choice([v // 2, v * 3 // 2, v * 5 // 2, v // 3 * 2 if v % 3 == 0 else v * 2])
     mins = F(d2 * 60, v)
+    if mins.denominator != 1:
+        return rate_time(rng)
     prompt = f"A bus travels {d} miles in {t} hours at a constant speed. At this speed, how many minutes will it take the bus to travel {d2} miles?"
     expl = f"Speed = {d}/{t} = {v} miles per hour. Time = {d2}/{v} hours = {num(F(d2, v))} × 60 = {num(mins)} minutes."
     return M(PSD, "Ratios, rates, proportional relationships, and units", 1, prompt, expl, answer=ans(mins))
@@ -757,7 +774,7 @@ def area_percent(rng):
               f"By what percent does the area of the rectangle change?")
     kind = "increase" if res > 0 else "decrease"
     correct = f"{num(abs(res))}% {kind}"
-    opts = [f"{abs(p - q) if p != q else 0}% {'increase' if p > q else 'decrease'}", f"{num(abs(res) + 5)}% {kind}",
+    opts = [f"{abs(p - q)}% {'increase' if p > q else 'decrease'}" if p != q else f"{p}% decrease", f"{num(abs(res) + 5)}% {kind}",
             f"{num(abs(res))}% {'decrease' if res > 0 else 'increase'}", "No change"]
     ch, i = mc(rng, correct, opts, fmt=str)
     expl = f"New area = (1 + {p / 100:g})(1 {MINUS} {q / 100:g}) × original = {float(1 + res / 100):g} × original, a {correct}."
@@ -916,8 +933,8 @@ def angles(rng):
         if d <= 5:
             return angles(rng)
         # angles: a x, b x + d, c
-        prompt = (f"In a triangle, the measures of the three angles are {a}{x}°, ({b}{x} + {d})°, and {c}°. What is the value of {x}?")
-        expl = f"The angles sum to 180: {a}{x} + {b}{x} + {d} + {c} = 180, so {a + b}{x} = {180 - d - c} and {x} = {xs}."
+        prompt = (f"In a triangle, the measures of the three angles are {a}{x}°, ({coef(b, x)} + {d})°, and {c}°. What is the value of {x}?")
+        expl = f"The angles sum to 180: {a}{x} + {coef(b, x)} + {d} + {c} = 180, so {a + b}{x} = {180 - d - c} and {x} = {xs}."
         return M(GEO, "Lines, angles, and triangles", 1, prompt, expl, answer=ans(xs))
     if kind == "parallel":
         xs = rng.randint(8, 30)
@@ -927,15 +944,15 @@ def angles(rng):
             return angles(rng)
         prompt = (f"Two parallel lines are cut by a transversal. Two alternate interior angles measure ({a}{x}{signed(b)})° and {c}{x}°. "
                   f"What is the value of {x}?")
-        expl = f"Alternate interior angles are congruent: {a}{x} + {b} = {c}{x}, so {b} = {c - a}{x} and {x} = {xs}."
+        expl = f"Alternate interior angles are congruent: {a}{x} + {b} = {c}{x}, so {b} = {coef(c - a, x)} and {x} = {xs}."
         return M(GEO, "Lines, angles, and triangles", 2, prompt, expl, answer=ans(xs))
     xs = rng.randint(15, 30)
     a, b = rng.randint(2, 4), rng.randint(1, 3)
     d = 180 - (a + b) * xs
     if d <= 0:
         return angles(rng)
-    prompt = (f"Two angles form a linear pair. Their measures are {a}{x}° and ({b}{x} + {d})°. What is the value of {x}?")
-    expl = f"Angles in a linear pair are supplementary: {a}{x} + {b}{x} + {d} = 180, so {a + b}{x} = {180 - d} and {x} = {xs}."
+    prompt = (f"Two angles form a linear pair. Their measures are {a}{x}° and ({coef(b, x)} + {d})°. What is the value of {x}?")
+    expl = f"Angles in a linear pair are supplementary: {a}{x} + {coef(b, x)} + {d} = 180, so {a + b}{x} = {180 - d} and {x} = {xs}."
     return M(GEO, "Lines, angles, and triangles", 1, prompt, expl, answer=ans(xs))
 
 
@@ -1032,6 +1049,8 @@ def exp_equation(rng):
     if r % k:
         return exp_equation(rng)
     m = r // k
+    if m in (0, 1):
+        return exp_equation(rng)
     prompt = (f"{base}<sup>{poly([p, q])}</sup> = {big}<sup>{num(m)}</sup><br><br>What value of {x} satisfies the given equation?")
     expl = (f"Rewrite {big} as {base}<sup>{k}</sup>: {big}<sup>{num(m)}</sup> = {base}<sup>{num(k * m)}</sup>. "
             f"Set the exponents equal: {poly([p, q])} = {num(k * m)}, so {x} = {num(sol)}.")

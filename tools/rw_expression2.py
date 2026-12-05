@@ -18,7 +18,7 @@ ITEMS = [
     tr("Some critics dismissed the novel as a simple adventure story. ______ scholars have since shown that it contains a sharp critique of colonial trade.",
        ["Yet", "Thus", "Likewise", "Furthermore"], 0,
        "Scholars' findings contradict the critics' dismissal, so the contrasting \"Yet\" is logical.", 2),
-    tr("Researcher Amani Kipkorir found that students who took handwritten notes remembered more of a lecture than students who typed notes. ______ handwriting may force students to summarize rather than copy word for word.",
+    tr("One widely discussed study found that students who took handwritten notes remembered more of a lecture than students who typed notes. ______ handwriting may force students to summarize rather than copy word for word.",
        ["One possible explanation is that", "In contrast,", "For example,", "Nonetheless,"], 0,
        "The second sentence offers a reason for the finding, which \"One possible explanation is that\" introduces.", 2),
     tr("Most metals expand when heated. Water, ______ expands as it freezes, which is why ice floats.",

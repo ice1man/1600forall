@@ -46,7 +46,7 @@ ITEMS = [
     tr("The museum's new interactive exhibits were popular with visitors. Attendance rose by 30 percent in the first month. ______ the museum's staff struggled to keep up with repairs to the frequently used touchscreens.",
        ["However,", "Therefore,", "For example,", "Likewise,"], 0,
        "The staff's struggles are a downside that contrasts with the exhibits' success, so \"However\" is logical.", 1),
-    tr("Researcher Tomasz Nowak wanted to know whether crows could solve multistep puzzles. He designed a box that required the birds to use one tool to retrieve a second, longer tool. ______ most of the crows solved the puzzle on their first attempt.",
+    tr("A researcher wanted to know whether crows could solve multistep puzzles. She designed a box that required the birds to use one tool to retrieve a second, longer tool. ______ most of the crows solved the puzzle on their first attempt.",
        ["Strikingly,", "Similarly,", "Otherwise,", "In addition,"], 0,
        "The result—most crows solving a hard puzzle immediately—is impressive and unexpected, which \"Strikingly\" conveys.", 2),
     tr("Saffron is made from the tiny stigmas of crocus flowers, and each flower produces only three. It takes roughly 150,000 flowers to produce a single kilogram of the spice. ______ saffron is among the most expensive spices in the world.",
